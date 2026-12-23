@@ -1,6 +1,5 @@
 import { test, expect } from '../../support/fixtures.js';
-import { mockRegistrarContaComSucesso } from '../../helpers/mocks/mockSaque.js';
-import type { DadosNovaConta } from '../../pages/SaquePage.js';
+import type { DadosNovaConta } from '../../components/NovaContaModal.js';
 
 /**
  * Funcionalidade: Saque
@@ -46,13 +45,11 @@ const NOVA_CONTA: DadosNovaConta = {
 };
 
 test.describe('Saque', { tag: '@saque' }, () => {
-  test('Fluxo Principal: cadastra uma nova conta bancária com sucesso', { tag: '@happyPath' }, async ({ page, sessao, saquePage }) => {
-    await mockRegistrarContaComSucesso(page);
+  test('Fluxo Principal: cadastra uma nova conta bancária com sucesso', { tag: '@happyPath' }, async ({ app, sessao, saquePage }) => {
+    await app.saque.permitirNovaConta();
 
     await saquePage.abrir();
-    await saquePage.abrirCadastroDeNovaConta();
-    await saquePage.preencherNovaConta(NOVA_CONTA);
-    await saquePage.submeterNovaConta();
+    await saquePage.cadastrarNovaConta(NOVA_CONTA);
 
     await expect(saquePage.dialog).toContainText('Concluir Saque', { timeout: 10000 });
   });
@@ -65,7 +62,7 @@ test.describe('Saque', { tag: '@saque' }, () => {
   for (const { titulo, valor, mensagem } of cenariosDeValor) {
     test(`Fluxo Alternativo: ${titulo}`, async ({ sessaoComContaBancaria, saquePage }) => {
       await saquePage.abrir();
-      await saquePage.selecionarPrimeiraContaCadastrada();
+      await saquePage.selectConta.selecionarPrimeiraConta();
       await saquePage.preencherValorEmReais(valor);
       await saquePage.submeter();
 

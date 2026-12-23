@@ -14,8 +14,9 @@ utilities.
 |---|---|
 | **E2E scenarios** | 13 scenarios × 5 devices (Chromium, Firefox, WebKit, Pixel 5, iPhone 12) |
 | **API tests** | 12 scenarios across 2 services + 1 documented skeleton (PIX webhooks) |
-| **Unit tests** | 10 (CPF generator/validator, test data, utilities) |
-| **Patterns** | Page Objects, Service Objects, fixtures (`test.extend`), network mocks |
+| **Unit tests** | 12 (CPF generator/validator, test data, utilities) |
+| **Patterns** | Page Objects, Component Objects, App Actions, Service Objects, fixtures (`test.extend`), network mocks |
+| **Evidence** | One PDF per test, with screenshots or API request/response and sensitive data masked |
 | **CI** | GitHub Actions — typecheck + unit tests on every push; suite against the environment on demand |
 
 > **Glossary for non-Brazilian readers:** **PIX** is Brazil's instant payment
@@ -109,7 +110,7 @@ and the session file.
 ### Unit — `tests/unit/`
 
 CPF generator and validator (200 generated CPFs validated, invalid cases),
-uniqueness of generated e-mails, sign-up test data and regex escaping.
+uniqueness of generated e-mails, sign-up test data, regex escaping, secret masking and file names.
 They run without a browser and without network — they are the CI gate.
 
 ## Architecture
@@ -117,16 +118,22 @@ They run without a browser and without network — they are the CI gate.
 ```
 config/ambiente.ts        URLs and credentials (environment variables / .env)
 pages/                    Page Objects — one per screen/modal
-  BasePage.ts               clean navigation, overlays, visivel(), click/check/fill
-  HeaderComponent.ts        header, used by composition in every page
+  BasePage.ts               clean navigation + components present on every screen
   HomePage, CadastroPage, LoginPage, DepositoPage, SaquePage
+components/               Component Objects — reusable pieces of UI, composed by the pages
+  Interacao.ts              visivel(), click/check/fill; base of pages and components
+  HeaderComponent, ModalComponent, NovaContaModal, SelectContaBancariaComponent...
+actions/                  App Actions — prepare the application state without the UI
+  AppActions.ts             entry point (`app` fixture): cadastro, sessao, deposito, saque
 services/                 Service Objects (API) — one per service
   BaseApiService.ts         headers, auth, report step, masked attachment
   PlayerApiService.ts, BackofficeApiService.ts
 support/
-  fixtures.ts               test.extend: ready-to-use pages, services and sessions
+  fixtures.ts               test.extend: app, pages, services and ready-to-use sessions
   fluxos.ts                 composed journeys (sign up, sign up + log in)
   relatorio.ts              passo(), registrarAviso(), tentarAte()
+  evidencias.ts             screenshots for the PDF evidence
+reporters/                PDF evidence reporter
 helpers/
   testData.ts               test data (Faker) and test credentials
   jwt.ts                    fake JWT in the format of the real response
@@ -175,13 +182,30 @@ The `sessaoComPix` fixture already opens the authenticated home page with the
 session, payment configuration and PIX mocks; `depositoPage` arrives
 instantiated. The spec describes only the behavior.
 
+When a scenario needs a specific state, the spec asks for it through the App
+Actions and uses the UI only for what is being tested:
+
+```ts
+const dados = gerarDadosCadastro();
+await app.cadastro.rejeitar(dados, 'CPF já cadastrado. Verifique seus dados.');
+
+await cadastroPage.cadastrar(dados);
+```
+
 ## Technical decisions
 
 - **Page Objects without business assertions.** Pages expose `readonly`
   locators and actions; business-rule `expect`s live in the spec. Locators
   prefer `getByRole`/`getByLabel`/`getByPlaceholder`.
+- **Component Objects by composition.** Each component is bounded by a root
+  element and knows nothing about pages or mocks. Pages combine them:
+  `SaquePage` uses the header, the modal, the bank account select and the "new
+  account" modal.
+- **App Actions for state, UI for behavior.** Specs do not call the network
+  mocks directly. The actions control state through the mocks and the
+  `storageState`; full UI journeys stay in `support/fluxos.ts`.
 - **Visibility filter instead of `.first()`.** The modals render two copies of
-  the fields (mobile and desktop, toggled via CSS). `BasePage.visivel()`
+  the fields (mobile and desktop, toggled via CSS). `Interacao.visivel()`
   selects the instance that is actually visible, which makes the same Page
   Objects work on both viewports.
 - **Clicks with real checks.** Every action goes through Playwright's
@@ -220,6 +244,7 @@ and comes from environment variables — a `.env` file at the root (template in
 | `PLAYER_API_URL` | Player API (auth, balance, casino) |
 | `BACKOFFICE_API_URL` | Sign-up and bank accounts API |
 | `QA_SENHA_PADRAO` | Synthetic password used in the mocked flows |
+| `EVIDENCIAS` | PDF evidence: `falhas` (failures only, default), `todas` (all) or `nenhuma` (off) |
 
 Without a `.env`, the demo environment defaults apply.
 
@@ -262,6 +287,29 @@ npx playwright test --project=webkit --grep @saque   # any combination
 evidence only on failure (trace, screenshot and video); `list` + HTML
 reporters, where the HTML report opens locally only when something fails and
 never opens automatically in CI.
+
+### PDF evidence
+
+At the end of a run, each selected test gets a PDF in
+`evidencias/<date-time>/<project>/` (never committed), with scenario, status,
+device, duration, attempts, report warnings and:
+
+- **E2E**: screenshots of the main steps and of the final screen.
+- **API**: request and response of each call.
+- **Failures**: the error message of every attempt.
+
+Passwords and tokens are masked. Worth knowing:
+
+- `falhas` also covers flaky tests, which failed and then passed on retry.
+- Images and fonts of the site are only loaded with `EVIDENCIAS=todas`, which
+  makes the run slower; in the other modes they stay blocked.
+- PDFs are generated with Chromium whichever browser is under test, so it must
+  be installed. Without it, the run only prints a warning.
+- `--reporter` on the command line replaces the configured reporters and turns
+  the PDFs off.
+- Old runs are not deleted automatically.
+
+To capture another moment, call `await somePage.evidenciar('Title')`.
 
 ### CI — [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
 

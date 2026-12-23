@@ -39,3 +39,15 @@ export const ARQUIVOS_SESSAO = {
 
 /** storageState vazio — para specs que precisam começar deslogados (cadastro/login). */
 export const SEM_SESSAO = { cookies: [], origins: [] };
+
+const MODOS_DE_EVIDENCIA = ['todas', 'falhas', 'nenhuma'] as const;
+
+function modoDeEvidencia(): (typeof MODOS_DE_EVIDENCIA)[number] {
+  const valor = variavel('EVIDENCIAS', 'falhas').toLowerCase();
+  const modo = MODOS_DE_EVIDENCIA.find((m) => m === valor);
+  if (!modo) throw new Error(`EVIDENCIAS="${valor}" é inválido. Use: ${MODOS_DE_EVIDENCIA.join(', ')}.`);
+  return modo;
+}
+
+/** Quais testes geram PDF de evidência (ver reporters/PdfEvidenciasReporter.ts). */
+export const EVIDENCIAS = modoDeEvidencia();

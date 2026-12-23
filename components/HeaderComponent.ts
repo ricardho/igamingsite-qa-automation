@@ -1,22 +1,23 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { BaseComponent } from './BaseComponent.js';
 
 /** Componente do header, compartilhado entre páginas logadas e deslogadas. */
-export class HeaderComponent {
-  readonly page: Page;
-  readonly header: Locator;
+export class HeaderComponent extends BaseComponent {
   readonly botaoEntrar: Locator;
   readonly botaoRegistrar: Locator;
   readonly botaoDepositar: Locator;
   /** O saque não tem botão próprio: abre pelo dropdown do saldo/avatar ("R$ ..."). */
   readonly botaoSaldo: Locator;
+  /** Item do menu do saldo, renderizado num portal fora do <header>. */
+  readonly botaoSacar: Locator;
 
   constructor(page: Page) {
-    this.page = page;
-    this.header = page.locator('header').first();
-    this.botaoEntrar = this.header.getByRole('button', { name: 'Entrar', exact: true });
-    this.botaoRegistrar = this.header.getByRole('button', { name: 'Registre-se', exact: true });
-    this.botaoDepositar = this.header.getByRole('button', { name: 'Depositar' });
-    this.botaoSaldo = this.header.getByRole('button').filter({ hasText: /R\$/ }).first();
+    super(page, page.locator('header').first());
+    this.botaoEntrar = this.raiz.getByRole('button', { name: 'Entrar', exact: true });
+    this.botaoRegistrar = this.raiz.getByRole('button', { name: 'Registre-se', exact: true });
+    this.botaoDepositar = this.raiz.getByRole('button', { name: 'Depositar' });
+    this.botaoSaldo = this.raiz.getByRole('button').filter({ hasText: /R\$/ }).first();
+    this.botaoSacar = page.getByRole('button', { name: 'Sacar', exact: true });
   }
 
   /**

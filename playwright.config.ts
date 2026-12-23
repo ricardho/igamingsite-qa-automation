@@ -39,7 +39,11 @@ export default defineConfig<{ arquivoSessao: string }>({
    * do relatório ficaria esperando e travaria o job) e localmente abre só quando
    * algo falha.
    */
-  reporter: [['list'], ['html', { open: CI ? 'never' : 'on-failure' }]],
+  reporter: [
+    ['list'],
+    ['html', { open: CI ? 'never' : 'on-failure' }],
+    ['./reporters/PdfEvidenciasReporter.ts'],
+  ],
   expect: {
     /* O padrão de 5s é curto demais para um site real sob variação de rede. */
     timeout: 12000,
