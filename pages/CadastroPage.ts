@@ -26,9 +26,9 @@ export class CadastroPage extends BasePage {
   }
 
   async abrirFormularioDeCadastro(): Promise<void> {
-    await passo('Abrir formulário de cadastro', async () => {
+    await this.passoComTela('Abrir formulário de cadastro', async () => {
       await this.clicar(this.visivel(this.page.getByRole('button', { name: 'Registre-se', exact: true })).first());
-      await this.dialog.waitFor({ state: 'visible' });
+      await this.modal.aguardarAbrir();
     });
   }
 
@@ -52,7 +52,7 @@ export class CadastroPage extends BasePage {
 
   /** Preenche todos os campos obrigatórios (sem aceitar termos nem submeter). */
   async preencherFormulario({ cpf, email, telefone, senha }: DadosFormularioCadastro): Promise<void> {
-    await passo('Preencher formulário de cadastro', async () => {
+    await this.passoComTela('Preencher formulário de cadastro', async () => {
       await this.preencherCpfEAguardarValidacao(cpf);
       await this.preencher(this.campoEmail, email);
       await this.preencher(this.campoTelefone, telefone);

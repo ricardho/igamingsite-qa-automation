@@ -15,20 +15,20 @@ export class DepositoPage extends BasePage {
   }
 
   async abrir(): Promise<void> {
-    await passo('Abrir modal de depósito', async () => {
+    await this.passoComTela('Abrir modal de depósito', async () => {
       await this.clicar(this.header.botaoDepositar);
-      await this.dialog.waitFor({ state: 'visible' });
+      await this.modal.aguardarAbrir();
     });
   }
 
   async selecionarValorRapido(valor: string): Promise<void> {
-    await passo(`Selecionar valor rápido ${valor}`, () =>
+    await this.passoComTela(`Selecionar valor rápido ${valor}`, () =>
       this.clicar(this.visivel(this.dialog.getByRole('button', { name: valor, exact: true })))
     );
   }
 
   async preencherValor(valor: string): Promise<void> {
-    await passo(`Preencher valor ${valor}`, () => this.preencher(this.campoValor, valor));
+    await this.passoComTela(`Preencher valor ${valor}`, () => this.preencher(this.campoValor, valor));
   }
 
   async submeter(): Promise<void> {

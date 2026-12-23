@@ -1,23 +1,21 @@
 import { expect, type Page } from '@playwright/test';
+import { AppActions } from '../actions/AppActions.js';
 import { gerarDadosCadastro, type DadosCadastro } from '../helpers/testData.js';
-import { mockCadastroComSucesso } from '../helpers/mocks/mockCadastroApi.js';
-import { mockConsultaCpfSucesso } from '../helpers/mocks/mockCpfValidation.js';
-import { mockSessaoAutenticada } from '../helpers/mocks/mockSessao.js';
 import { CadastroPage } from '../pages/CadastroPage.js';
 import { LoginPage } from '../pages/LoginPage.js';
 import { passo } from './relatorio.js';
 
 /**
- * Ações compostas reutilizáveis (jornadas que atravessam mais de uma página).
- * Cada uma registra os mocks de que precisa — quem chama não precisa saber
+ * Jornadas pela UI que atravessam mais de uma página. Para só *estar* em um
+ * estado, sem passar pela UI, use as App Actions (actions/).
+ * Cada jornada prepara o estado de que precisa — quem chama não precisa saber
  * quais rotas o fluxo depende.
  */
 
 /** Cadastra um usuário do zero: mocka validação de CPF e o POST de cadastro, navega e preenche. */
 export async function cadastrarNovoUsuario(page: Page, dados: DadosCadastro = gerarDadosCadastro()): Promise<DadosCadastro> {
   return passo(`Cadastrar novo usuário (${dados.email})`, async () => {
-    await mockConsultaCpfSucesso(page, dados);
-    await mockCadastroComSucesso(page);
+    await new AppActions(page).cadastro.permitir(dados);
 
     const cadastroPage = new CadastroPage(page);
     await cadastroPage.acessar();
@@ -36,7 +34,7 @@ export async function cadastrarNovoUsuario(page: Page, dados: DadosCadastro = ge
  * Usado pelo setup do storageState e pelo spec de integração cadastro+login.
  */
 export async function cadastrarEFazerLogin(page: Page, dados: DadosCadastro = gerarDadosCadastro()): Promise<DadosCadastro> {
-  await mockSessaoAutenticada(page, dados);
+  await new AppActions(page).sessao.reconhecer(dados);
   await cadastrarNovoUsuario(page, dados);
 
   return passo('Fazer login com o usuário recém-cadastrado', async () => {

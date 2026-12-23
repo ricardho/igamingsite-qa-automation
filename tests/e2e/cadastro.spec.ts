@@ -1,8 +1,6 @@
 import { test, expect } from '../../support/fixtures.js';
 import { SEM_SESSAO } from '../../config/ambiente.js';
 import { gerarDadosCadastro } from '../../helpers/testData.js';
-import { mockConsultaCpfSucesso, mockCpfMenorDeIdade } from '../../helpers/mocks/mockCpfValidation.js';
-import { mockCadastroComSucesso, mockCadastroComErro } from '../../helpers/mocks/mockCadastroApi.js';
 
 /**
  * Funcionalidade: Cadastro de Novo Usuário
@@ -19,37 +17,34 @@ test.describe('Cadastro de novo usuário', { tag: '@cadastro' }, () => {
     await cadastroPage.abrirFormularioDeCadastro();
   });
 
-  test('Fluxo básico: cadastro com sucesso (CPF mockado)', { tag: '@happyPath' }, async ({ page, cadastroPage }) => {
+  test('Fluxo básico: cadastro com sucesso (CPF mockado)', { tag: '@happyPath' }, async ({ app, cadastroPage }) => {
     const dados = gerarDadosCadastro();
-    await mockConsultaCpfSucesso(page, dados);
-    await mockCadastroComSucesso(page);
+    await app.cadastro.permitir(dados);
 
     await cadastroPage.cadastrar(dados);
 
     await expect(cadastroPage.dialog).toContainText('Cadastro realizado com sucesso');
+    await cadastroPage.evidenciar('Cadastro confirmado');
     await expect(cadastroPage.dialog).toBeHidden({ timeout: 15000 });
   });
 
   const cenariosDeBloqueio = [
     {
       titulo: 'bloqueia cadastro com CPF já cadastrado',
-      mockCpf: mockConsultaCpfSucesso,
+      estado: 'rejeitar',
       mensagem: 'CPF já cadastrado. Verifique seus dados.',
     },
     {
       titulo: 'bloqueia cadastro de CPF de menor de idade',
-      mockCpf: mockCpfMenorDeIdade,
-      // Mensagem inferida: o front-end não bloqueia no client-side ao detectar menorDeIdade,
-      // então o bloqueio real acontece via erro do POST de cadastro (ver docs/MOCKS.md).
+      estado: 'rejeitarMenorDeIdade',
       mensagem: 'Cadastro não permitido para menores de 18 anos.',
     },
-  ];
+  ] as const;
 
-  for (const { titulo, mockCpf, mensagem } of cenariosDeBloqueio) {
-    test(`Fluxo alternativo: ${titulo}`, async ({ page, cadastroPage }) => {
+  for (const { titulo, estado, mensagem } of cenariosDeBloqueio) {
+    test(`Fluxo alternativo: ${titulo}`, async ({ app, cadastroPage }) => {
       const dados = gerarDadosCadastro();
-      await mockCpf(page, dados);
-      await mockCadastroComErro(page, { status: 422, message: mensagem });
+      await app.cadastro[estado](dados, mensagem);
 
       await cadastroPage.cadastrar(dados);
 

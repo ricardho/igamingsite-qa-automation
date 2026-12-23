@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { cpfEhValido, gerarCpfValido } from '../../utils/cpfGenerator.js';
-import { escaparRegex } from '../../utils/texto.js';
+import { escaparRegex, mascararErro, paraNomeDeArquivo } from '../../utils/texto.js';
 import { DADOS_SESSAO_MOCKADA, gerarDadosCadastro, gerarEmail } from '../../helpers/testData.js';
 
 /**
@@ -57,5 +57,15 @@ test.describe('Utilitários de texto', { tag: '@unit' }, () => {
     const banco = 'BANCO S.A. (BRASIL)';
     expect(new RegExp(escaparRegex(banco)).test(banco)).toBe(true);
     expect(new RegExp(escaparRegex('S.A.')).test('SXAX')).toBe(false);
+  });
+
+  test('mascararErro esconde texto digitado e token, preservando o resto', () => {
+    expect(mascararErro('fill("Segredo\\"@1") em Senha')).toBe('fill("***") em Senha');
+    expect(mascararErro('Authorization: Bearer abc.def\n401')).toBe('Authorization: Bearer ***\n401');
+  });
+
+  test('paraNomeDeArquivo remove acentos e símbolos e respeita o limite', () => {
+    expect(paraNomeDeArquivo('Saque: conta inválida (R$ 20,00)')).toBe('saque-conta-invalida-r-20-00');
+    expect(paraNomeDeArquivo('a'.repeat(100), 10)).toHaveLength(10);
   });
 });

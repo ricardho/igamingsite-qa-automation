@@ -20,9 +20,9 @@ export class LoginPage extends BasePage {
   }
 
   async abrirFormularioDeLogin(): Promise<void> {
-    await passo('Abrir formulário de login', async () => {
+    await this.passoComTela('Abrir formulário de login', async () => {
       await this.clicar(this.visivel(this.page.getByRole('button', { name: 'Entrar', exact: true })).first());
-      await this.dialog.waitFor({ state: 'visible' });
+      await this.modal.aguardarAbrir();
     });
   }
 
@@ -31,6 +31,7 @@ export class LoginPage extends BasePage {
     await passo(`Logar como ${login}`, async () => {
       await this.preencher(this.campoLogin, login);
       await this.preencher(this.campoSenha, senha);
+      await this.evidenciar('Login preenchido');
       await this.clicar(this.botaoSubmeter);
     });
   }

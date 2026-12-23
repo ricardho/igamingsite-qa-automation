@@ -26,7 +26,7 @@ interface OpcoesChamada {
 }
 
 /** Campos nunca gravados em claro nos anexos do relatório. */
-const CAMPOS_SENSIVEIS = /senha|password|token|secret|authorization/i;
+const CAMPOS_SENSIVEIS = /senha|password|token|secret|authorization|dadosCriptografados/i;
 
 function mascararSensiveis(valor: unknown): unknown {
   if (Array.isArray(valor)) return valor.map(mascararSensiveis);

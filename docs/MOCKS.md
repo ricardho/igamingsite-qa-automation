@@ -133,7 +133,7 @@ após o cadastro **e** logo após o login. Investigação:
 - O modal usa `role="dialog"` mas **não** é um Radix Dialog como os nossos
   (cadastro/login/depósito) — não tem `data-slot="dialog-content"`. Os Page
   Objects agora usam um seletor mais específico
-  (`SELETOR_DIALOG_APP` em `pages/BasePage.js`) que exclui esse modal
+  (`SELETOR_DIALOG_APP` em `components/ModalComponent.ts`) que exclui esse modal
   explicitamente, e também exclui instâncias com `aria-hidden="true"` (o
   Radix mantém a versão antiga do dialog no DOM por um instante, saindo,
   quando o conteúdo muda de tela — ex.: cadastro → sucesso).

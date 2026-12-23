@@ -1,10 +1,7 @@
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect } from '@playwright/test';
+import { AppActions } from '../actions/AppActions.js';
 import { ARQUIVOS_SESSAO } from '../config/ambiente.js';
-import { DADOS_SESSAO_MOCKADA, type DadosCadastro } from '../helpers/testData.js';
-import { bloquearRuidoDeTerceiros } from '../helpers/mocks/blockRuidoTerceiros.js';
-import { mockAmbienteDeConfiguracao, mockDepositoPixComSucesso } from '../helpers/mocks/mockDeposito.js';
-import { mockContaBancariaExistente } from '../helpers/mocks/mockSaque.js';
-import { mockSessaoAutenticada } from '../helpers/mocks/mockSessao.js';
+import type { DadosCadastro } from '../helpers/testData.js';
 import { CadastroPage } from '../pages/CadastroPage.js';
 import { DepositoPage } from '../pages/DepositoPage.js';
 import { HomePage } from '../pages/HomePage.js';
@@ -12,26 +9,7 @@ import { LoginPage } from '../pages/LoginPage.js';
 import { SaquePage } from '../pages/SaquePage.js';
 import { BackofficeApiService } from '../services/BackofficeApiService.js';
 import { PlayerApiService } from '../services/PlayerApiService.js';
-
-type MockAdicional = (page: Page, dados: DadosCadastro) => Promise<void>;
-
-/**
- * Prepara uma página autenticada SEM repetir a jornada visual de cadastro+login:
- * o `page` já chega com o storageState gerado uma única vez pelo project de
- * setup (ver playwright.config.ts). Só falta re-registrar os mocks de rede —
- * `page.route` é por página e não é persistido no storageState, então toda
- * página nova precisa registrá-los antes das chamadas de boot
- * (getCliente/refresh/financial-position) — e confirmar o header autenticado.
- */
-async function abrirComSessao(page: Page, mocksAdicionais: MockAdicional[]): Promise<DadosCadastro> {
-  const dados = DADOS_SESSAO_MOCKADA;
-  await bloquearRuidoDeTerceiros(page);
-  await mockSessaoAutenticada(page, dados);
-  for (const registrarMock of mocksAdicionais) await registrarMock(page, dados);
-
-  await new HomePage(page).abrirComSessaoAtiva();
-  return dados;
-}
+import { anexarTelas, capturarTela } from './evidencias.js';
 
 interface OpcoesProjeto {
   /** Onde o project de setup grava o storageState (desktop ou mobile — ver playwright.config.ts). */
@@ -39,6 +17,12 @@ interface OpcoesProjeto {
 }
 
 interface FixturesSuite {
+  /** Coleta das telas do PDF de evidência. Automática: vale para todo teste. */
+  evidencias: void;
+
+  /** App Actions: preparam o estado da aplicação sem passar pela UI. */
+  app: AppActions;
+
   // Page Objects, instanciados sob demanda sobre o `page` do teste.
   homePage: HomePage;
   cadastroPage: CadastroPage;
@@ -71,21 +55,37 @@ interface FixturesSuite {
 export const test = base.extend<FixturesSuite & OpcoesProjeto>({
   arquivoSessao: [ARQUIVOS_SESSAO.desktop, { option: true }],
 
+  // Auto fixture sem dependências: finaliza por último, depois da tela final de `page`.
+  evidencias: [
+    async ({}, use, testInfo) => {
+      await use();
+      await anexarTelas(testInfo);
+    },
+    { auto: true },
+  ],
+  page: async ({ page }, use) => {
+    await use(page);
+    await capturarTela(page, 'Estado final');
+  },
+
+  app: async ({ page }, use) => use(new AppActions(page)),
+
   homePage: async ({ page }, use) => use(new HomePage(page)),
   cadastroPage: async ({ page }, use) => use(new CadastroPage(page)),
   loginPage: async ({ page }, use) => use(new LoginPage(page)),
   depositoPage: async ({ page }, use) => use(new DepositoPage(page)),
   saquePage: async ({ page }, use) => use(new SaquePage(page)),
 
-  sessao: async ({ page }, use) => use(await abrirComSessao(page, [mockAmbienteDeConfiguracao])),
-  sessaoComPix: async ({ page }, use) =>
+  sessao: async ({ app }, use) => use(await app.sessao.abrirAutenticada(() => app.deposito.configurarPagamentos())),
+  sessaoComPix: async ({ app }, use) =>
     use(
-      await abrirComSessao(page, [
-        mockAmbienteDeConfiguracao,
-        (p, dados) => mockDepositoPixComSucesso(p, { nomeCliente: dados.nome }),
-      ])
+      await app.sessao.abrirAutenticada(async (dados) => {
+        await app.deposito.configurarPagamentos();
+        await app.deposito.habilitarPix(dados.nome);
+      })
     ),
-  sessaoComContaBancaria: async ({ page }, use) => use(await abrirComSessao(page, [mockContaBancariaExistente])),
+  sessaoComContaBancaria: async ({ app }, use) =>
+    use(await app.sessao.abrirAutenticada(() => app.saque.terContaBancaria())),
 
   playerApi: async ({ request }, use) => use(new PlayerApiService(request)),
   backofficeApi: async ({ request }, use) => use(new BackofficeApiService(request)),

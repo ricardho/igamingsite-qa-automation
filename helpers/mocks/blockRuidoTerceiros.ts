@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { EVIDENCIAS } from '../../config/ambiente.js';
 
 /**
  * A página real tem dezenas de chamadas de analytics/ads/chat/redes sociais em
@@ -37,8 +38,10 @@ const PADROES_PARA_BLOQUEAR = [
  * decodificar — abortamos pra acelerar o carregamento. `stylesheet` e `script`
  * ficam de fora de propósito: layout/posicionamento (usado pelas checagens de
  * visibilidade/scroll) depende de CSS, e a aplicação em si depende do JS.
+ * Com EVIDENCIAS=todas, imagens e fontes são liberadas para as telas do PDF
+ * saírem fiéis ao site.
  */
-const TIPOS_DE_RECURSO_PARA_BLOQUEAR = new Set(['image', 'font', 'media']);
+const TIPOS_DE_RECURSO_PARA_BLOQUEAR = new Set(EVIDENCIAS === 'todas' ? ['media'] : ['image', 'font', 'media']);
 
 export async function bloquearRuidoDeTerceiros(page: Page): Promise<void> {
   await page.route('**/*', (route) => {

@@ -5,6 +5,7 @@ node_modules/
 /test-results/
 /playwright-report/
 /blob-report/
+/evidencias/
 /playwright/.cache/
 /playwright/.auth/
 
